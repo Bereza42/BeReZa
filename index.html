@@ -117,3 +117,15 @@ r.onerror=()=>$('status').textContent='Проверь микрофон и инт
 r.onend=()=>{if($('status').textContent==='Слушаю...')$('status').textContent='Готов';};
 try{r.start();}catch(e){$('status').textContent='Ошибка запуска микрофона';}
 }
+function clearChat(){
+if(confirm('Очистить историю?')){
+h=[];
+add('BeReZa','Готов к работе.');
+}
+}
+$('msg').onkeydown=e=>{if(e.key==='Enter')send();};
+if(!h.length)add('BeReZa','Система запущена!');
+else draw();
+</script>
+</body>
+</html>
