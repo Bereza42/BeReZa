@@ -1,6 +1,71 @@
-<!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BeReZa</title><style>
-*{box-sizing:border-box}body{margin:0;background:#071510;color:#d7fce5;font:16px system-ui}main{max-width:700px;margin:auto;padding:20px}h1{letter-spacing:5px;color:#75ffad}small{color:#91bba0}#chat{height:55vh;overflow:auto;border:1px solid #28563c;border-radius:18px;padding:14px;margin:20px 0;background:#0c2118}p{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:#173a29;border-radius:12px}form{display:flex;gap:8px}input{min-width:0;flex:1;background:#10271c;color:white;border:1px solid #397b52;padding:14px;border-radius:12px}button{background:#75ffad;color:#092016;border:0;border-radius:12px;padding:12px;font-weight:bold}label{display:block;margin-top:14px}label input{width:auto}
-</style></head><body><main><h1>BeReZa</h1><small>Личный помощник · Прототип 0.1 · Локальный режим</small><div id="chat" aria-live="polite"></div><form id="form"><input id="msg" placeholder="Напиши сообщение…" required autocomplete="off"><button>Отправить</button></form><label><input type="checkbox" id="voice"> Озвучивать ответы</label><button id="clear" style="margin-top:12px">Очистить историю</button></main><script>
-const chat=document.getElementById('chat'),msg=document.getElementById('msg');let history=[];try{history=JSON.parse(localStorage.getItem('berezaHistory')||'[]');if(!Array.isArray(history))history=[]}catch(e){}function draw(){chat.replaceChildren();for(const item of history){const p=document.createElement('p');p.textContent=item[0]+': '+item[1];chat.append(p)}chat.scrollTop=chat.scrollHeight}function add(w,t){history.push([w,t]);try{localStorage.setItem('berezaHistory',JSON.stringify(history))}catch(e){}draw()}function reply(t){if(/привет|здравствуй/i.test(t))return 'Привет! BeReZa на связи.';if(/время/i.test(t))return 'Сейчас '+new Date().toLocaleTimeString('ru-RU');if(/дата|число/i.test(t))return new Date().toLocaleDateString('ru-RU');if(/кто ты|имя/i.test(t))return 'Я BeReZa, прототип твоего личного помощника.';return 'Пока я работаю по простым правилам. Полноценная языковая модель ещё не подключена.'}document.getElementById('form').onsubmit=e=>{e.preventDefault();const t=msg.value.trim();if(!t)return;add('Ты',t);msg.value='';const r=reply(t);add('BeReZa',r);if(document.getElementById('voice').checked&&'speechSynthesis'in window){const u=new SpeechSynthesisUtterance(r);u.lang='ru-RU';speechSynthesis.speak(u)}};document.getElementById('clear').onclick=()=>{history=[];add('BeReZa','История очищена. Я на связи.')};if(!history.length)add('BeReZa','Система запущена. Привет!');else draw();
-</script></body></html>
+const v=voices.find(v=>v.voiceURI===$('voices').value)
+||voices.find(v=>v.lang.startsWith('ru')&&/male|pavel|dmitry|мужской/i.test(v.name)&&!/female/i.test(v.name))
+||voices.find(v=>v.lang.startsWith('ru'));
+if(v)u.voice=v;
+u.rate=0.9;
+u.pitch=0.85;
+speechSynthesis.speak(u);
+}
+function reply(t){
+const name=settings.name?', '+settings.name:'';
+if(/привет|здравствуй/i.test(t)){
+if(settings.character==='humor')return 'Привет'+name+'! Система бодра, кофе не требуется.';
+if(settings.character==='friendly')return 'Привет'+name+'! Рад тебя слышать!';
+return 'Привет'+name+'. BeReZa на связи.';
+}
+if(/как меня зовут/i.test(t))return settings.name?'Тебя зовут '+settings.name:'Укажи своё имя в настройках.';
+if(/кто ты|твоё имя/i.test(t))return 'Я BeReZa. Твой персональный помощник версии 0.2.';
+if(/время/i.test(t))return 'Сейчас '+new Date().toLocaleTimeString('ru-RU');
+if(/дата|число/i.test(t))return 'Сегодня '+new Date().toLocaleDateString('ru-RU');
+if(/как дела/i.test(t))return 'Все системы в норме. Готов к работе.';
+if(/что умеешь/i.test(t))return 'Я умею сохранять переписку, озвучивать ответы, запоминать имя и принимать голосовые команды в совместимых браузерах.';
+if(/спасибо/i.test(t))return 'Всегда пожалуйста'+name+'.';
+return 'Полноценная нейросеть пока не подключена. Сейчас я работаю по заданным правилам.';
+}
+function send(){
+const t=$('msg').value.trim();
+if(!t)return;
+saveSettings();
+add('Ты',t);
+$('msg').value='';
+const r=reply(t);
+add('BeReZa',r);
+speak(r);
+}
+$('form').onsubmit=e=>{
+e.preventDefault();
+send();
+};
+$('save').onclick=()=>{
+saveSettings();
+$('notice').textContent='Настройки сохранены';
+speak('Настройки сохранены. BeReZa готов к работе.');
+};
+$('clear').onclick=()=>{
+if(confirm('Удалить переписку?')){
+history=[];
+add('BeReZa','История очищена.');
+}
+};
+$('mic').onclick=()=>{
+const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!Recognition){
+$('notice').textContent='Этот браузер не поддерживает голосовой ввод. Попробуй Chrome.';
+return;
+}
+const r=new Recognition();
+r.lang='ru-RU';
+r.onstart=()=>{$('notice').textContent='Слушаю тебя...';};
+r.onresult=e=>{
+$('msg').value=e.results[0][0].transcript;
+send();
+};
+r.onerror=()=>{$('notice').textContent='Ошибка микрофона. Проверь разрешения и интернет.';};
+r.onend=()=>{if($('notice').textContent==='Слушаю тебя...')$('notice').textContent='Прослушивание завершено.';};
+try{r.start();}catch(e){$('notice').textContent='Не удалось включить микрофон.';}
+};
+if(!history.length)add('BeReZa','Система запущена. Готов к работе!');
+else draw();
+</script>
+</body>
+</html>
