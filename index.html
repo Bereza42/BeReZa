@@ -1,71 +1,119 @@
-const v=voices.find(v=>v.voiceURI===$('voices').value)
-||voices.find(v=>v.lang.startsWith('ru')&&/male|pavel|dmitry|мужской/i.test(v.name)&&!/female/i.test(v.name))
-||voices.find(v=>v.lang.startsWith('ru'));
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BeReZa 0.2</title>
+<style>
+*{box-sizing:border-box}
+body{background:#06150e;color:#caffdf;font:16px system-ui;margin:0;padding:16px}
+h1{text-align:center;color:#60ff9c;letter-spacing:7px;text-shadow:0 0 20px green}
+small{display:block;text-align:center;color:#80bc99}
+#chat{height:45vh;overflow:auto;border:1px solid #387b51;border-radius:18px;padding:12px;margin:20px 0}
+p{background:#183e2b;padding:12px;border-radius:12px;overflow-wrap:anywhere}
+input,select,button{padding:12px;border-radius:10px;border:1px solid #398657;font-size:16px;margin:4px 0}
+input,select{background:#10291c;color:white;max-width:100%}
+button{background:#60ff9c;color:#092016;font-weight:bold}
+#msg{width:65%}
+details{margin-top:16px}
+</style>
+</head>
+<body>
+<h1>BeReZa</h1>
+<small>PERSONAL ASSISTANT | V0.2</small>
+<div id="chat"></div>
+<input id="msg" placeholder="Сообщение...">
+<button onclick="send()">➤</button>
+<button onclick="mic()">🎙</button>
+<div id="status"></div>
+<details>
+<summary>⚙ Настройки</summary>
+<p>Твоё имя</p>
+<input id="name" placeholder="Имя">
+<p>Голос</p>
+<select id="voices"></select>
+<br>
+<label><input type="checkbox" id="voice" checked> Озвучивать ответы</label>
+<br>
+<button onclick="save()">Сохранить</button>
+<button onclick="clearChat()">Очистить историю</button>
+</details>
+<script>
+const $=id=>document.getElementById(id);
+let h=JSON.parse(localStorage.getItem('berezaHistory')||'[]');
+$('name').value=localStorage.getItem('berezaName')||'';
+function draw(){
+$('chat').replaceChildren();
+h.forEach(x=>{
+let p=document.createElement('p');
+p.textContent=x[0]+': '+x[1];
+$('chat').append(p);
+});
+$('chat').scrollTop=$('chat').scrollHeight;
+}
+function add(a,b){
+h.push([a,b]);
+localStorage.setItem('berezaHistory',JSON.stringify(h));
+draw();
+}
+function save(){
+localStorage.setItem('berezaName',$('name').value);
+localStorage.setItem('berezaVoice',$('voices').value);
+localStorage.setItem('berezaSpeak',$('voice').checked);
+$('status').textContent='Настройки сохранены';
+}
+$('voice').checked=localStorage.getItem('berezaSpeak')!=='false';
+let vs=[];
+function load(){
+vs=speechSynthesis.getVoices();
+$('voices').replaceChildren();
+vs.forEach(v=>{
+let o=document.createElement('option');
+o.value=v.voiceURI;
+o.textContent=v.name+' '+v.lang;
+$('voices').append(o);
+});
+let v=vs.find(v=>v.voiceURI===localStorage.getItem('berezaVoice'))||vs.find(v=>v.lang.startsWith('ru'));
+if(v)$('voices').value=v.voiceURI;
+}
+if('speechSynthesis'in window){
+load();
+speechSynthesis.onvoiceschanged=load;
+}
+function speak(t){
+if(!$('voice').checked||!('speechSynthesis'in window))return;
+let u=new SpeechSynthesisUtterance(t);
+u.lang='ru-RU';
+let v=vs.find(v=>v.voiceURI===$('voices').value);
 if(v)u.voice=v;
 u.rate=0.9;
 u.pitch=0.85;
 speechSynthesis.speak(u);
 }
-function reply(t){
-const name=settings.name?', '+settings.name:'';
-if(/привет|здравствуй/i.test(t)){
-if(settings.character==='humor')return 'Привет'+name+'! Система бодра, кофе не требуется.';
-if(settings.character==='friendly')return 'Привет'+name+'! Рад тебя слышать!';
-return 'Привет'+name+'. BeReZa на связи.';
-}
-if(/как меня зовут/i.test(t))return settings.name?'Тебя зовут '+settings.name:'Укажи своё имя в настройках.';
-if(/кто ты|твоё имя/i.test(t))return 'Я BeReZa. Твой персональный помощник версии 0.2.';
-if(/время/i.test(t))return 'Сейчас '+new Date().toLocaleTimeString('ru-RU');
-if(/дата|число/i.test(t))return 'Сегодня '+new Date().toLocaleDateString('ru-RU');
-if(/как дела/i.test(t))return 'Все системы в норме. Готов к работе.';
-if(/что умеешь/i.test(t))return 'Я умею сохранять переписку, озвучивать ответы, запоминать имя и принимать голосовые команды в совместимых браузерах.';
-if(/спасибо/i.test(t))return 'Всегда пожалуйста'+name+'.';
-return 'Полноценная нейросеть пока не подключена. Сейчас я работаю по заданным правилам.';
-}
 function send(){
-const t=$('msg').value.trim();
+let t=$('msg').value.trim();
 if(!t)return;
-saveSettings();
 add('Ты',t);
 $('msg').value='';
-const r=reply(t);
+let n=$('name').value;
+let r='Нейросеть пока не подключена.';
+if(/привет/i.test(t))r='Привет, '+(n||'друг')+'! BeReZa на связи.';
+else if(/кто ты/i.test(t))r='Я BeReZa версии 0.2.';
+else if(/как меня зовут/i.test(t))r=n?'Тебя зовут '+n:'Укажи имя в настройках.';
+else if(/время/i.test(t))r=new Date().toLocaleTimeString('ru-RU');
+else if(/дата/i.test(t))r=new Date().toLocaleDateString('ru-RU');
+else if(/как дела/i.test(t))r='Все системы в норме!';
 add('BeReZa',r);
 speak(r);
 }
-$('form').onsubmit=e=>{
-e.preventDefault();
-send();
-};
-$('save').onclick=()=>{
-saveSettings();
-$('notice').textContent='Настройки сохранены';
-speak('Настройки сохранены. BeReZa готов к работе.');
-};
-$('clear').onclick=()=>{
-if(confirm('Удалить переписку?')){
-history=[];
-add('BeReZa','История очищена.');
-}
-};
-$('mic').onclick=()=>{
-const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(!Recognition){
-$('notice').textContent='Этот браузер не поддерживает голосовой ввод. Попробуй Chrome.';
-return;
-}
-const r=new Recognition();
+function mic(){
+let R=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!R){$('status').textContent='Попробуй браузер Chrome';return;}
+let r=new R();
 r.lang='ru-RU';
-r.onstart=()=>{$('notice').textContent='Слушаю тебя...';};
-r.onresult=e=>{
-$('msg').value=e.results[0][0].transcript;
-send();
-};
-r.onerror=()=>{$('notice').textContent='Ошибка микрофона. Проверь разрешения и интернет.';};
-r.onend=()=>{if($('notice').textContent==='Слушаю тебя...')$('notice').textContent='Прослушивание завершено.';};
-try{r.start();}catch(e){$('notice').textContent='Не удалось включить микрофон.';}
-};
-if(!history.length)add('BeReZa','Система запущена. Готов к работе!');
-else draw();
-</script>
-</body>
-</html>
+r.onstart=()=>$('status').textContent='Слушаю...';
+r.onresult=e=>{$('msg').value=e.results[0][0].transcript;send();};
+r.onerror=()=>$('status').textContent='Проверь микрофон и интернет';
+r.onend=()=>{if($('status').textContent==='Слушаю...')$('status').textContent='Готов';};
+try{r.start();}catch(e){$('status').textContent='Ошибка запуска микрофона';}
+}
